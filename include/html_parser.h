@@ -2,17 +2,14 @@
 
 #include <string>
 
-class HTMLParser
-{
+class HTMLParser {
 private:
-    struct WebPage
-    {
-        std::string url;
-        std::string title;
-        std::string content;
-    };
+  struct WebPage {
+    std::string url;
+    std::string title;
+    std::string content;
+  };
 
 public:
-    void parseHTML();   
-
+  void parseHTML();
 };

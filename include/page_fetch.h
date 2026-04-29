@@ -2,11 +2,10 @@
 
 #include "crawled_set.h"
 #include <curl/curl.h>
-#include <string>
 #include <stdio.h>
+#include <string>
 
-class PageFetcher
-{
+class PageFetcher {
 public:
-    std::string fetch_page(std::string url);
+  std::string fetch_page(std::string url);
 };

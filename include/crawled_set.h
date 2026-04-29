@@ -6,15 +6,14 @@
 #include <unordered_set>
 
 // thread-safe set
-class CrawledSet
-{
+class CrawledSet {
 private:
-    std::mutex m_mutex;
-    std::unordered_set<std::size_t> m_visited;
+  std::mutex m_mutex;
+  std::unordered_set<std::size_t> m_visited;
 
 public:
-    bool try_insert(std::string_view url);
-    bool contains(std::string_view url);
-    int get_size();
-    std::size_t hash_url(std::string_view url) const;
+  bool try_insert(std::string_view url);
+  bool contains(std::string_view url);
+  int get_size();
+  std::size_t hash_url(std::string_view url) const;
 };
