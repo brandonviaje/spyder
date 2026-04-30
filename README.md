@@ -1,5 +1,59 @@
-# spyder
+# 🕷️ spyder
 
-web crawler written in C++17, uses MongoDB as a web archive
+> A high-performance web crawler written in C++17, utilizing MongoDB as a scalable web archive. 
 
-system design inspired by Alexa Fazio 💯
+**spyder** is designed for high-throughput web scraping and archiving. It successfully crawled and archived over **50,000 pages** from Wikipedia (focused on Computer Science) while maintaining an active frontier of over **4,000,000+ unique URLs**.
+
+---
+
+## Achievements
+* **Massive Scale**: Handled a frontier queue of 4.19M+ unique URLs.
+* **High Throughput**: Successfully archived 50,000+ Wikipedia documents directly into MongoDB.
+* **Search Integration**: Fully queryable archive database, complete with a custom Search Tester UI to rank and retrieve documents using `$search`.
+
+---
+
+## Performance & System Stats
+
+### Engine Throughput
+The C++17 engine ensures rapid, non-blocking ingestion of web pages. Here is a look at the throughput during the 50k document crawl:
+
+<img src="assets/stats_total_pages.png" alt="C++ Engine Throughput" width="600">
+
+### Crawler CLI & Stats
+Live crawler statistics showing the flush to MongoDB and the URL frontier scale.
+
+<img src="assets/wikipedia-crawler.png" alt="Crawler CLI Stats" width="600">
+
+---
+
+## Search Tester UI
+
+To prove the validity of the archived data, the MongoDB archive is connected to a Search Tester interface, allowing for rapid, scored querying of the dataset.
+
+**Query: "Computer Science"**<br>
+<img src="assets/search-test1.png" alt="Search Tester - Computer Science" width="600">
+
+**Query: "Artificial Intelligence"**<br>
+<img src="assets/search-test2.png" alt="Search Tester - Artificial Intelligence" width="600">
+
+<details>
+<summary><b>View More Search Queries</b></summary>
+<br>
+
+**Query: "Systems"**<br>
+<img src="assets/search-test3.png" alt="Search Tester - Systems" width="600">
+
+**Query: "Software Engineer"**<br>
+<img src="assets/search-test4.png" alt="Search Tester - Software Engineer" width="600">
+
+</details>
+
+---
+
+## Tech Stack 
+* **Language**: C++17
+* **Database / Archive**: MongoDB
+* **Search**: MongoDB Aggregation Pipeline (`$search`)
+
+> **System Design Note:** The architecture for this crawler was heavily inspired by the system design principles of Alexa Fazio 💯.
