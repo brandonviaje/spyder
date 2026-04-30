@@ -48,11 +48,10 @@ To prove the validity of the archived data, the MongoDB archive is connected to 
 <br>
 
 **Query: "Systems"**<br>
-<img src="assets/search-test3.png" alt="Search Tester - Systems" width="600">
-
-**Query: "Software Engineer"**<br>
 <img src="assets/search-test4.png" alt="Search Tester - Software Engineer" width="600">
 
+**Query: "Software Engineer"**<br>
+<img src="assets/search-test3.png" alt="Search Tester - Systems" width="600">
 </details>
 
 ---
@@ -61,6 +60,7 @@ To prove the validity of the archived data, the MongoDB archive is connected to 
 <table>
   <tr>
     <td><a href="https://cppreference.com/" target="_blank"><img src="https://upload.wikimedia.org/wikipedia/commons/1/18/ISO_C%2B%2B_Logo.svg" width="60"/></a></td>
+    <td><a href="https://cmake.org/" target="_blank"><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/e/ef/CMake_logo.svg/1280px-CMake_logo.svg.png" width="60"/></a></td>
     <td><a href="https://www.mongodb.com/" target="_blank"><img src="https://d2lgmzy8vjj79z.cloudfront.net/mongodb.svg" width="60"/></a></td>
     <td><a href="https://www.python.org/" target="_blank"><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Python-logo-notext.svg/3840px-Python-logo-notext.svg.png" width="60"/></a></td>
   </tr>
