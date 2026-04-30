@@ -48,7 +48,7 @@ int main(int argc, char *argv[]) {
 
     db.connect();
 
-    std::string seed{"https://en.wikipedia.org/wiki/Web_crawler"};
+    std::string seed{"https://en.wikipedia.org/wiki/Computer_science"};
     queue.enqueue(seed);
     crawl_set.try_insert(seed);
 
