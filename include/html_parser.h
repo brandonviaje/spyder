@@ -6,9 +6,10 @@
 #include <gumbo.h>
 #include <iostream>
 #include <string>
+#include <vector>
 
 class HTMLParser {
-private:
+public:
   struct ParsedPage {
     std::string url;
     std::string title;
@@ -16,7 +17,6 @@ private:
     std::vector<std::string> links;
   };
 
-public:
   ParsedPage parse_HTML(const std::string &url, const std::string &content);
   void traverse_dom(GumboNode *node, ParsedPage &data);
 };
