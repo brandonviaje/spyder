@@ -24,10 +24,7 @@ std::string PageFetcher::fetch_page(std::string url) {
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response_data);
 
     // get page
-    if (curl_easy_perform(curl) == CURLE_OK) {
-      std::cout << "Successfully fetched: " << url << " ("
-                << response_data.size() << " bytes)" << std::endl;
-    } else {
+    if (curl_easy_perform(curl) != CURLE_OK) {
       std::cerr << "Failed to fetch: " << url << std::endl;
     }
 
