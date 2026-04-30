@@ -1,8 +1,14 @@
-# 🕷️ spyder
+<div align="center">
+
+# spyder 
+
+<img src="https://omori.wiki/images/thumb/0/0c/Something_Spiders.gif/200px-Something_Spiders.gif" width="400">
 
 > A high-performance web crawler written in C++17, utilizing MongoDB as a scalable web archive. 
 
 **spyder** is designed for high-throughput web scraping and archiving. It successfully crawled and archived over **50,000 pages** from Wikipedia (focused on Computer Science) while maintaining an active frontier of over **4,000,000+ unique URLs**.
+
+</div>
 
 ---
 
