@@ -8,17 +8,21 @@
 #include <mongocxx/uri.hpp>
 #include <mutex>
 #include <string>
+#include <vector>
 
 class DatabaseConnection {
 private:
-  bool access;
-  std::string uri_string;
-  mongocxx::client client;
-  mongocxx::collection collection;
-  std::mutex m_mutex;
+  bool access_enabled_;
+  std::string uri_string_;
+  mongocxx::client client_;
+  mongocxx::collection collection_;
+  std::mutex buffer_mutex_;
+  std::vector<bsoncxx::document::value> buffer_;
+  const std::size_t BATCH_SIZE{50};
 
 public:
   DatabaseConnection(bool enable_access);
   void connect();
   void insert_webpage(const HTMLParser::ParsedPage &page);
+  void flush();
 };
