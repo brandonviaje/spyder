@@ -34,7 +34,7 @@ int main(int argc, char *argv[]) {
       return 1;
     }
 
-    if (max_pages > 10000) {
+    if (max_pages > 50000) {
       std::cerr << "ERROR: Go smaller for now (limit 10000)." << std::endl;
       return 1;
     }
@@ -48,11 +48,12 @@ int main(int argc, char *argv[]) {
 
     db.connect();
 
-    std::string seed{"https://www.scrapethissite.com/"};
+    std::string seed{"https://en.wikipedia.org/wiki/Web_crawler"};
     queue.enqueue(seed);
     crawl_set.try_insert(seed);
 
     std::atomic<int> pages_crawled{0};
+    std::atomic<int> active_threads{0};
 
     // worker task: fetch, parse, store, enqueue links
     auto crawl_task = [&](std::string url) {
@@ -73,6 +74,18 @@ int main(int argc, char *argv[]) {
 
         // enqueue new links if not seen before
         for (const std::string &link : parsed_data.links) {
+
+          // wikipedia robots.txt filter: skip admin, talk, and dynamic pages
+          if (link.find("/w/") != std::string::npos ||
+              link.find("/api/") != std::string::npos ||
+              link.find("Special:") != std::string::npos ||
+              link.find("Wikipedia:") != std::string::npos ||
+              link.find("Help:") != std::string::npos ||
+              link.find("Category:") != std::string::npos ||
+              link.find("Talk:") != std::string::npos) {
+            continue;
+          }
+
           if (crawl_set.try_insert(link)) {
             queue.enqueue(link);
           }
@@ -97,7 +110,7 @@ int main(int argc, char *argv[]) {
 
     auto start_time = std::chrono::steady_clock::now();
 
-    // This thread logs data for your graphs
+    // log data for graphs
     std::thread monitor([&]() {
       while (pages_crawled < max_pages) {
         auto now = std::chrono::steady_clock::now();
@@ -106,8 +119,8 @@ int main(int argc, char *argv[]) {
                 .count();
 
         int crawled = pages_crawled.load();
-        int in_queue = queue.get_size();
         int total = crawl_set.get_size();
+        int in_queue = total - crawled;
 
         stats_file << elapsed << "," << crawled << "," << in_queue << ","
                    << total << std::endl;
@@ -120,15 +133,26 @@ int main(int argc, char *argv[]) {
     while (pages_crawled < max_pages) {
       if (queue.get_size() > 0) {
         std::string current_url = queue.dequeue();
-        pool.enqueue([current_url, &crawl_task]() { crawl_task(current_url); });
+
+        active_threads++;
+
+        pool.enqueue([current_url, &crawl_task, &active_threads]() {
+          crawl_task(current_url);
+          active_threads--;
+        });
+
+      } else if (active_threads.load() == 0) {
+        std::cout << "\n[!] Frontier exhausted. Shutting down early."
+                  << std::endl;
+        break;
       } else {
-        std::this_thread::sleep_for(
-            std::chrono::milliseconds(10)); // if queue is empty, sleep for 10ms
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
       }
     }
 
-    monitor.join(); // Make sure to wait for the logger to finish at the end
+    monitor.join();
     stats_file.close();
+    db.flush();
 
     std::cout << "\n----------------CRAWLER STATS----------------\n";
     std::cout << "total unique urls: " << crawl_set.get_size() << '\n';
@@ -136,7 +160,7 @@ int main(int argc, char *argv[]) {
     std::cout << "pages crawled: " << pages_crawled.load() << '\n';
 
   } catch (const std::exception &e) {
-    std::cerr << "ERROR: Invalid number provided." << std::endl;
+    std::cerr << "CRASH: " << e.what() << std::endl;
     return 1;
   }
 
