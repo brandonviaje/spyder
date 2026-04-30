@@ -1,15 +1,22 @@
 #pragma once
 
+#include "crawled_set.h"
+#include "queue.h"
+#include "url_utils.h"
+#include <gumbo.h>
+#include <iostream>
 #include <string>
 
 class HTMLParser {
 private:
-  struct WebPage {
+  struct ParsedPage {
     std::string url;
     std::string title;
     std::string content;
+    std::vector<std::string> links;
   };
 
 public:
-  void parseHTML();
+  ParsedPage parse_HTML(const std::string &url, const std::string &content);
+  void traverse_dom(GumboNode *node, ParsedPage &data);
 };
