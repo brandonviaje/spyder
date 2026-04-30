@@ -15,6 +15,7 @@ set(SOURCES
     src/html_parser.cpp
     src/main.cpp
     src/page_fetch.cpp
+    src/thread_pool.cpp
     src/url_utils.cpp
 )
 
