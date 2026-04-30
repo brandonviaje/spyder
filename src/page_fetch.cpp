@@ -17,21 +17,28 @@ std::string PageFetcher::fetch_page(std::string url) {
   curl = curl_easy_init();
 
   if (curl) {
-    // get url, follow location and write to read buffer after
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+
+    // follow redirects
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 5L);
+
+    // set connection and overall timeouts
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 5L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);
+
+    // set user agent to identify crawler
     curl_easy_setopt(
         curl, CURLOPT_USERAGENT,
         "Mozilla/5.0 (compatible; SpyderBot/1.0; +github.com/brandonviaje)");
+
+    // set write callback to capture response body
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_callback);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response_data);
 
-    // get page
+    // http GET
     if (curl_easy_perform(curl) != CURLE_OK) {
-      std::cerr << "Failed to fetch: " << url << std::endl;
+      std::cerr << "failed to fetch: " << url << std::endl;
     }
 
     curl_easy_cleanup(curl);
