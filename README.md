@@ -58,8 +58,12 @@ To prove the validity of the archived data, the MongoDB archive is connected to 
 ---
 
 ## Tech Stack 
-* **Language**: C++17
-* **Database / Archive**: MongoDB
-* **Search**: MongoDB Aggregation Pipeline (`$search`)
+<table>
+  <tr>
+    <td><a href="https://cppreference.com/" target="_blank"><img src="https://upload.wikimedia.org/wikipedia/commons/1/18/ISO_C%2B%2B_Logo.svg" width="60"/></a></td>
+    <td><a href="https://www.mongodb.com/" target="_blank"><img src="https://d2lgmzy8vjj79z.cloudfront.net/mongodb.svg" width="60"/></a></td>
+    <td><a href="https://www.python.org/" target="_blank"><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Python-logo-notext.svg/3840px-Python-logo-notext.svg.png" width="60"/></a></td>
+  </tr>
+</table>
 
 > **System Design Note:** The architecture for this crawler was heavily inspired by the system design principles of Alexa Fazio 💯.
