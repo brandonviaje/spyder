@@ -18,5 +18,6 @@ public:
   };
 
   ParsedPage parse_HTML(const std::string &url, const std::string &content);
-  void traverse_dom(GumboNode *node, ParsedPage &data);
+  void traverse_dom(GumboNode *node, ParsedPage &data,
+                    bool extract_text = false, bool in_boilerplate = false);
 };
