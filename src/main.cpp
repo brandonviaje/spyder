@@ -4,6 +4,7 @@
 #include "../include/page_fetch.h"
 #include "../include/queue.h"
 #include "../include/thread_pool.h"
+#include "../include/url_utils.h"
 #include <atomic>
 #include <chrono>
 #include <fstream>
@@ -19,8 +20,8 @@ struct CurlGlobalGuard {
 
 int main(int argc, char *argv[]) {
 
-  if (argc != 2) {
-    std::cerr << "Usage: " << argv[0] << " <number_of_pages>" << std::endl;
+  if (argc != 2 && argc != 3) {
+    std::cerr << "Usage: " << argv[0] << " <number_of_pages> [seed_url]" << std::endl;
     return 1;
   }
 
@@ -35,7 +36,7 @@ int main(int argc, char *argv[]) {
     }
 
     if (max_pages > 50000) {
-      std::cerr << "ERROR: Go smaller for now (limit 10000)." << std::endl;
+      std::cerr << "ERROR: Go smaller for now (limit 50000)." << std::endl;
       return 1;
     }
 
@@ -48,7 +49,17 @@ int main(int argc, char *argv[]) {
 
     db.connect();
 
-    std::string seed{"https://en.wikipedia.org/wiki/Computer_science"};
+    std::string seed{argc == 3
+                         ? argv[2]
+                         : "https://en.wikipedia.org/wiki/Computer_science"};
+
+    // stay on the seed's site
+    const std::string allowed_host = URLUtils::get_host(seed);
+    if (allowed_host.empty()) {
+      std::cerr << "ERROR: Seed must be a http(s) URL." << std::endl;
+      return 1;
+    }
+
     queue.enqueue(seed);
     crawl_set.try_insert(seed);
 
@@ -74,17 +85,8 @@ int main(int argc, char *argv[]) {
 
         // enqueue new links if not seen before
         for (const std::string &link : parsed_data.links) {
-
-          // wikipedia robots.txt filter: skip admin, talk, and dynamic pages
-          if (link.find("/w/") != std::string::npos ||
-              link.find("/api/") != std::string::npos ||
-              link.find("Special:") != std::string::npos ||
-              link.find("Wikipedia:") != std::string::npos ||
-              link.find("Help:") != std::string::npos ||
-              link.find("Category:") != std::string::npos ||
-              link.find("Talk:") != std::string::npos) {
+          if (!URLUtils::should_crawl(link, allowed_host))
             continue;
-          }
 
           if (crawl_set.try_insert(link)) {
             queue.enqueue(link);
@@ -104,6 +106,7 @@ int main(int argc, char *argv[]) {
     };
 
     ThreadPool pool(8);
+    std::atomic<bool> done{false};
 
     std::ofstream stats_file("crawler_stats.csv");
     stats_file << "seconds,crawled,queued,total_discovered\n";
@@ -112,7 +115,7 @@ int main(int argc, char *argv[]) {
 
     // log data for graphs
     std::thread monitor([&]() {
-      while (pages_crawled < max_pages) {
+      while (!done) {
         auto now = std::chrono::steady_clock::now();
         auto elapsed =
             std::chrono::duration_cast<std::chrono::seconds>(now - start_time)
@@ -131,6 +134,9 @@ int main(int argc, char *argv[]) {
 
     // main loop: pull urls and dispatch to thread pool
     while (pages_crawled < max_pages) {
+      // read this before the queue: a worker adds its links before finishing
+      bool workers_idle = active_threads.load() == 0;
+
       if (queue.get_size() > 0) {
         std::string current_url = queue.dequeue();
 
@@ -141,7 +147,7 @@ int main(int argc, char *argv[]) {
           active_threads--;
         });
 
-      } else if (active_threads.load() == 0) {
+      } else if (workers_idle) {
         std::cout << "\n[!] Frontier exhausted. Shutting down early."
                   << std::endl;
         break;
@@ -150,6 +156,9 @@ int main(int argc, char *argv[]) {
       }
     }
 
+    // let pages in progress finish before the final flush
+    pool.shutdown();
+    done = true;
     monitor.join();
     stats_file.close();
     db.flush();
