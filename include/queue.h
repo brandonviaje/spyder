@@ -35,6 +35,17 @@ public:
     return popped_url;
   }
 
+  // takes the next item without waiting, returns false if there isn't one
+  bool try_dequeue(T &item) {
+    std::lock_guard<std::mutex> lock{m_mutex};
+    if (m_queue.empty())
+      return false;
+
+    item = std::move(m_queue.front());
+    m_queue.pop();
+    return true;
+  }
+
   std::size_t get_size() {
     std::lock_guard<std::mutex> lock{m_mutex};
     return m_queue.size();

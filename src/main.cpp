@@ -1,7 +1,7 @@
+#include "../include/async_fetcher.h"
 #include "../include/crawled_set.h"
 #include "../include/database.h"
 #include "../include/html_parser.h"
-#include "../include/page_fetch.h"
 #include "../include/queue.h"
 #include "../include/thread_pool.h"
 #include "../include/url_utils.h"
@@ -13,6 +13,12 @@
 #include <string>
 #include <thread>
 
+// pages being fetched or parsed at the same time
+constexpr int MAX_IN_PROGRESS{256};
+
+// polite default for sites we don't own
+constexpr double DEFAULT_REQUESTS_PER_SECOND{5.0};
+
 struct CurlGlobalGuard {
   CurlGlobalGuard() { curl_global_init(CURL_GLOBAL_ALL); }
   ~CurlGlobalGuard() { curl_global_cleanup(); }
@@ -20,8 +26,8 @@ struct CurlGlobalGuard {
 
 int main(int argc, char *argv[]) {
 
-  if (argc != 2 && argc != 3) {
-    std::cerr << "Usage: " << argv[0] << " <number_of_pages> [seed_url]" << std::endl;
+  if (argc < 2 || argc > 4) {
+    std::cerr << "Usage: " << argv[0] << " <number_of_pages> [seed_url] [requests_per_second]" << std::endl;
     return 1;
   }
 
@@ -40,6 +46,13 @@ int main(int argc, char *argv[]) {
       return 1;
     }
 
+    double requests_per_second =
+        argc == 4 ? std::stod(argv[3]) : DEFAULT_REQUESTS_PER_SECOND;
+    if (!(requests_per_second >= 0)) {
+      std::cerr << "ERROR: Requests per second can't be negative." << std::endl;
+      return 1;
+    }
+
     CurlGlobalGuard curlGuard;
     mongocxx::instance instance{};
 
@@ -49,7 +62,7 @@ int main(int argc, char *argv[]) {
 
     db.connect();
 
-    std::string seed{argc == 3
+    std::string seed{argc >= 3
                          ? argv[2]
                          : "https://en.wikipedia.org/wiki/Computer_science"};
 
@@ -64,17 +77,12 @@ int main(int argc, char *argv[]) {
     crawl_set.try_insert(seed);
 
     std::atomic<int> pages_crawled{0};
-    std::atomic<int> active_threads{0};
+    std::atomic<int> in_progress{0}; // being fetched or parsed
 
-    // worker task: fetch, parse, store, enqueue links
-    auto crawl_task = [&](std::string url) {
-      if (pages_crawled >= max_pages)
-        return;
-
-      PageFetcher local_fetcher;
+    // worker task: parse, store, enqueue links
+    auto process_page = [&](const std::string &url,
+                            const std::string &html_content) {
       HTMLParser local_parser;
-
-      std::string html_content = local_fetcher.fetch_page(url);
 
       if (!html_content.empty()) {
         // parse page content + extract links
@@ -101,11 +109,13 @@ int main(int argc, char *argv[]) {
           std::cout << msg;
         }
       }
-
-      std::this_thread::sleep_for(std::chrono::milliseconds(500));
     };
 
-    ThreadPool pool(8);
+    // declared before the pool, because workers call fetcher.wakeup()
+    AsyncFetcher fetcher(MAX_IN_PROGRESS, requests_per_second);
+
+    // room for every page in progress, so enqueue never blocks the network loop
+    ThreadPool pool(8, MAX_IN_PROGRESS);
     std::atomic<bool> done{false};
 
     std::ofstream stats_file("crawler_stats.csv");
@@ -132,27 +142,38 @@ int main(int argc, char *argv[]) {
       }
     });
 
-    // main loop: pull urls and dispatch to thread pool
+    // main loop: start requests, then hand finished pages to the thread pool
     while (pages_crawled < max_pages) {
       // read this before the queue: a worker adds its links before finishing
-      bool workers_idle = active_threads.load() == 0;
+      bool idle = in_progress.load() == 0;
+      bool queue_empty{false};
 
-      if (queue.get_size() > 0) {
-        std::string current_url = queue.dequeue();
+      // never have more in progress than we still need
+      while (in_progress < MAX_IN_PROGRESS &&
+             pages_crawled + in_progress < max_pages && fetcher.can_start()) {
+        std::string url;
+        if (!queue.try_dequeue(url)) {
+          queue_empty = true;
+          break;
+        }
+        in_progress++;
+        idle = false;
+        fetcher.start(url);
+      }
 
-        active_threads++;
-
-        pool.enqueue([current_url, &crawl_task, &active_threads]() {
-          crawl_task(current_url);
-          active_threads--;
-        });
-
-      } else if (workers_idle) {
+      if (idle && queue_empty) {
         std::cout << "\n[!] Frontier exhausted. Shutting down early."
                   << std::endl;
         break;
-      } else {
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+      }
+
+      for (auto &page : fetcher.poll(std::chrono::milliseconds(100))) {
+        pool.enqueue([page = std::move(page), &process_page, &in_progress,
+                      &fetcher]() {
+          process_page(page.url, page.html);
+          in_progress--;
+          fetcher.wakeup();
+        });
       }
     }
 
