@@ -23,3 +23,10 @@ add_executable(spyder ${SOURCES})
 
 target_include_directories(spyder PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(spyder PRIVATE CURL::libcurl ${GUMBO_LIB} mongo::mongocxx_shared mongo::bsoncxx_shared)
+
+# unit tests: run with ctest
+enable_testing()
+find_package(Threads REQUIRED)
+add_executable(unit_tests tests/unit_tests.cpp src/thread_pool.cpp src/url_utils.cpp src/crawled_set.cpp)
+target_link_libraries(unit_tests PRIVATE CURL::libcurl Threads::Threads)
+add_test(NAME unit_tests COMMAND unit_tests)
