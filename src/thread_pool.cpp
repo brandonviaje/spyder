@@ -1,6 +1,7 @@
 #include "../include/thread_pool.h"
 
-ThreadPool::ThreadPool(std::size_t num_threads) {
+ThreadPool::ThreadPool(std::size_t num_threads, std::size_t max_queued)
+    : max_queued_(max_queued) {
 
   // create worker threads
   for (std::size_t i{}; i < num_threads; ++i) {
@@ -26,13 +27,16 @@ ThreadPool::ThreadPool(std::size_t num_threads) {
           task_queue_.pop();
         }
 
+        space_cv_.notify_one();
         task();
       }
     });
   }
 }
 
-ThreadPool::~ThreadPool() {
+ThreadPool::~ThreadPool() { shutdown(); }
+
+void ThreadPool::shutdown() {
   {
     std::unique_lock<std::mutex> lock(task_queue_mutex_);
     stopping_ = true;
@@ -43,13 +47,18 @@ ThreadPool::~ThreadPool() {
 
   // wait for all workers to finish
   for (auto &thread : workers_) {
-    thread.join();
+    if (thread.joinable())
+      thread.join();
   }
 }
 
 void ThreadPool::enqueue(std::function<void()> task) {
   {
     std::unique_lock<std::mutex> lock(task_queue_mutex_);
+
+    // wait for a worker to free up a slot
+    space_cv_.wait(lock,
+                   [this] { return task_queue_.size() < max_queued_; });
     task_queue_.emplace(std::move(task)); // add task to queue
   }
 
