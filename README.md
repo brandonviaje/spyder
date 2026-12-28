@@ -33,6 +33,38 @@ Live crawler statistics showing the flush to MongoDB and the URL frontier scale.
 
 ---
 
+## Async Fetching
+
+One thread runs every request through `epoll` and `curl_multi`, and a thread pool parses and stores the pages.
+
+Fetching from a local server where every page takes 50 ms to respond (median of 3 runs):
+
+| Fetcher | Pages/second |
+|---|---|
+| Blocking, 8 threads | 155 |
+| Blocking, 64 threads | 1,080 |
+| Async, 1 thread, 64 connections | 1,235 |
+| Async, 1 thread, 256 connections | **4,786** |
+
+These are local benchmark numbers. On real sites the crawler is limited to 5 requests per second by default.
+
+```bash
+python3 bench/server.py 8099 50                             # terminal 1
+./build/fetch_bench http://127.0.0.1:8099 async 256 8000    # terminal 2
+```
+
+## Usage
+
+```bash
+cmake -S . -B build && cmake --build build
+./build/spyder <number_of_pages> [seed_url] [requests_per_second]
+ctest --test-dir build
+```
+
+Set `MONGODB_URI` to choose the database. A rate of `0` removes the limit, so only use it on your own server.
+
+---
+
 ## Search Tester UI
 
 To prove the validity of the archived data, the MongoDB archive is connected to a Search Tester interface, allowing for rapid, scored querying of the dataset.
