@@ -1,4 +1,10 @@
 #include "../include/database.h"
+#include <bsoncxx/builder/basic/document.hpp>
+#include <bsoncxx/builder/basic/kvp.hpp>
+#include <mongocxx/model/replace_one.hpp>
+
+using bsoncxx::builder::basic::kvp;
+using bsoncxx::builder::basic::make_document;
 
 DatabaseConnection::DatabaseConnection(bool enable_access)
     : access_enabled_(enable_access) {}
@@ -16,13 +22,27 @@ void DatabaseConnection::connect() {
   client_ = mongocxx::client(uri);
   collection_ = client_["spyder_archive"]["webpages"];
 
-  // clear existing documents
-  auto filter = bsoncxx::builder::stream::document{}
-                << bsoncxx::builder::stream::finalize;
+  // one document per url, so crawling a page again updates it
+  collection_.create_index(make_document(kvp("url", 1)),
+                           make_document(kvp("unique", true)));
 
-  collection_.delete_many(filter.view());
+  std::cout << "Connected to MongoDB (existing pages are kept)\n";
+}
 
-  std::cout << "Connected to MongoDB and cleared old webpages\n";
+// caller must hold buffer_mutex_
+void DatabaseConnection::write_buffer() {
+  auto bulk = collection_.create_bulk_write();
+
+  for (const auto &doc : buffer_) {
+    auto url = doc.view()["url"].get_string().value;
+    mongocxx::model::replace_one upsert{make_document(kvp("url", url)),
+                                        doc.view()};
+    upsert.upsert(true);
+    bulk.append(upsert);
+  }
+
+  bulk.execute();
+  buffer_.clear();
 }
 
 void DatabaseConnection::insert_webpage(const HTMLParser::ParsedPage &page) {
@@ -40,8 +60,7 @@ void DatabaseConnection::insert_webpage(const HTMLParser::ParsedPage &page) {
 
   // batch insert to db when buffer is full
   if (buffer_.size() >= BATCH_SIZE) {
-    collection_.insert_many(buffer_);
-    buffer_.clear();
+    write_buffer();
   }
 }
 
@@ -51,8 +70,7 @@ void DatabaseConnection::flush() {
 
   // insert any remaining documents
   if (access_enabled_ && !buffer_.empty()) {
-    collection_.insert_many(buffer_);
-    buffer_.clear();
+    write_buffer();
     std::cout << "flushed remaining pages to mongodb\n";
   }
 }

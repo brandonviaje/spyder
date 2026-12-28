@@ -20,6 +20,8 @@ private:
   std::vector<bsoncxx::document::value> buffer_;
   const std::size_t BATCH_SIZE{50};
 
+  void write_buffer();
+
 public:
   DatabaseConnection(bool enable_access);
   void connect();
