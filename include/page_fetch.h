@@ -7,5 +7,6 @@
 
 class PageFetcher {
 public:
-  std::string fetch_page(std::string url);
+  // returns the page, or an empty string if it is not a successful HTML page
+  std::string fetch_page(const std::string &url);
 };
