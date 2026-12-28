@@ -35,5 +35,8 @@ public:
     return popped_url;
   }
 
-  std::size_t get_size() { return m_queue.size(); }
+  std::size_t get_size() {
+    std::lock_guard<std::mutex> lock{m_mutex};
+    return m_queue.size();
+  }
 };
